@@ -1,0 +1,11 @@
+{
+  "domain": "kaco_sunspec",
+  "name": "KACO SunSpec",
+  "codeowners": ["@k7d"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/k7d/ha-kaco-sunspec",
+  "iot_class": "local_polling",
+  "requirements": ["pymodbus==3.11.2"],
+  "version": "0.1.0"
+}

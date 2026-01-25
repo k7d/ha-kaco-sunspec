@@ -1,0 +1,32 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "KACO SunSpec Inverter",
+        "description": "Configure your KACO inverter connection",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "device_id": "Modbus Device ID",
+          "scan_interval": "Scan Interval (seconds)"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure KACO SunSpec",
+        "description": "Update your KACO inverter connection settings",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "device_id": "Modbus Device ID",
+          "scan_interval": "Scan Interval (seconds)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect to inverter"
+    },
+    "abort": {
+      "already_configured": "Device is already configured"
+    }
+  }
+}
