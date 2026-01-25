@@ -1,5 +1,6 @@
 """SunSpec protocol client for KACO inverters."""
 
+import asyncio
 import logging
 from . import modbus
 from .models import (
@@ -62,10 +63,19 @@ class SunSpecClient:
             # Discover models
             self._models = await self.discover_models()
             _LOGGER.info(f"Discovered SunSpec models: {list(self._models.keys())}")
+
+            # We need at least model 1 (common) to proceed
+            if MODEL_COMMON not in self._models:
+                _LOGGER.error("Model 1 (Common) not found, cannot proceed")
+                return False
+
             return True
 
         except modbus.ModbusError as e:
             _LOGGER.error(f"Connection failed: {e}")
+            return False
+        except Exception as e:
+            _LOGGER.error(f"Unexpected error during connect: {e}")
             return False
 
     async def close(self):
@@ -82,21 +92,38 @@ class SunSpecClient:
         models = {}
         # Start after "SunS" identifier (2 registers)
         address = SUNSPEC_BASE_ADDRESS + 2
+        consecutive_errors = 0
+        max_errors = 3
 
-        while True:
+        while consecutive_errors < max_errors:
+            # Small delay between reads to avoid overwhelming the inverter
+            await asyncio.sleep(0.1)
+
             # Read model ID and length
-            regs = await modbus.read_holding_registers(
-                self._client, address, 2, self.device_id
-            )
+            try:
+                regs = await modbus.read_holding_registers(
+                    self._client, address, 2, self.device_id
+                )
+            except Exception as e:
+                _LOGGER.warning(f"Exception reading model header at {address}: {e}")
+                consecutive_errors += 1
+                continue
+
             if regs is None:
                 _LOGGER.warning(f"Failed to read model header at {address}")
-                break
+                consecutive_errors += 1
+                continue
 
+            consecutive_errors = 0  # Reset on success
             model_id = regs[0]
             length = regs[1]
 
             if model_id == MODEL_END:
                 _LOGGER.debug(f"End of model map at address {address}")
+                break
+
+            if length == 0 or length > 1000:
+                _LOGGER.warning(f"Invalid model length {length} at {address}, stopping discovery")
                 break
 
             # Store base address (where model data starts, after ID and length)
@@ -109,6 +136,9 @@ class SunSpecClient:
 
             # Move to next model
             address = data_address + length
+
+        if consecutive_errors >= max_errors:
+            _LOGGER.warning(f"Stopped model discovery after {max_errors} consecutive errors")
 
         return models
 

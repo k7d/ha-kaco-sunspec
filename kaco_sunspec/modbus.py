@@ -28,11 +28,15 @@ async def read_holding_registers(
     device_id: int = 1
 ) -> list[int] | None:
     """Read holding registers from the device."""
-    rr = await client.read_holding_registers(address, count=count, device_id=device_id)
-    if rr.isError() or isinstance(rr, ExceptionResponse):
-        _LOGGER.warning(f"Modbus error reading registers {address}-{address+count}: {rr}")
+    try:
+        rr = await client.read_holding_registers(address, count=count, device_id=device_id)
+        if rr.isError() or isinstance(rr, ExceptionResponse):
+            _LOGGER.warning(f"Modbus error reading registers {address}-{address+count}: {rr}")
+            return None
+        return rr.registers
+    except Exception as e:
+        _LOGGER.warning(f"Exception reading registers {address}-{address+count}: {e}")
         return None
-    return rr.registers
 
 
 async def read_uint16(
