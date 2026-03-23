@@ -282,6 +282,45 @@ class KacoSunSpecSensor(CoordinatorEntity[KacoSunSpecCoordinator], SensorEntity)
         return self.entity_description.value_fn(self.coordinator.data)
 
     @property
+    def extra_state_attributes(self) -> dict | None:
+        """Return extra diagnostic attributes for the status sensor."""
+        if self.entity_description.key != "status" or self.coordinator.data is None:
+            return None
+
+        inverter = self.coordinator.data.get("inverter", {})
+
+        def fmt_hex(value: int | None) -> str | None:
+            return None if value is None else f"0x{value:08X}"
+
+        def bit_indexes(value: int | None) -> list[int] | None:
+            if value is None:
+                return None
+            return [bit for bit in range(32) if value & (1 << bit)]
+
+        return {
+            "status_code": inverter.get("status_code"),
+            "vendor_status": inverter.get("vendor_status"),
+            "evt1": inverter.get("evt1"),
+            "evt1_hex": fmt_hex(inverter.get("evt1")),
+            "evt1_bits": bit_indexes(inverter.get("evt1")),
+            "evt2": inverter.get("evt2"),
+            "evt2_hex": fmt_hex(inverter.get("evt2")),
+            "evt2_bits": bit_indexes(inverter.get("evt2")),
+            "evt_vnd1": inverter.get("evt_vnd1"),
+            "evt_vnd1_hex": fmt_hex(inverter.get("evt_vnd1")),
+            "evt_vnd1_bits": bit_indexes(inverter.get("evt_vnd1")),
+            "evt_vnd2": inverter.get("evt_vnd2"),
+            "evt_vnd2_hex": fmt_hex(inverter.get("evt_vnd2")),
+            "evt_vnd2_bits": bit_indexes(inverter.get("evt_vnd2")),
+            "evt_vnd3": inverter.get("evt_vnd3"),
+            "evt_vnd3_hex": fmt_hex(inverter.get("evt_vnd3")),
+            "evt_vnd3_bits": bit_indexes(inverter.get("evt_vnd3")),
+            "evt_vnd4": inverter.get("evt_vnd4"),
+            "evt_vnd4_hex": fmt_hex(inverter.get("evt_vnd4")),
+            "evt_vnd4_bits": bit_indexes(inverter.get("evt_vnd4")),
+        }
+
+    @property
     def available(self) -> bool:
         """Return if entity is available."""
         if not super().available:

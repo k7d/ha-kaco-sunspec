@@ -35,9 +35,14 @@ class KacoSunSpecCoordinator(DataUpdateCoordinator):
     async def _async_update_data(self) -> dict:
         """Fetch data from the inverter."""
         try:
+            if not await self.client.ensure_connected():
+                raise UpdateFailed("Failed to connect to inverter")
+
             data = await self.client.read_all()
             if not data:
+                await self.client.close()
                 raise UpdateFailed("No data received from inverter")
             return data
         except Exception as err:
+            await self.client.close()
             raise UpdateFailed(f"Error communicating with inverter: {err}") from err

@@ -53,6 +53,9 @@ class SunSpecClient:
             identifier = await modbus.read_uint32(
                 self._client, SUNSPEC_BASE_ADDRESS, self.device_id
             )
+            if identifier is None:
+                _LOGGER.error("Failed to read SunSpec identifier")
+                return False
             if identifier != SUNSPEC_IDENTIFIER:
                 _LOGGER.error(
                     f"Invalid SunSpec identifier: 0x{identifier:08X} "
@@ -83,6 +86,15 @@ class SunSpecClient:
         if self._client:
             self._client.close()
             self._client = None
+
+    async def ensure_connected(self) -> bool:
+        """Ensure there is a live Modbus connection."""
+        if self._client and getattr(self._client, "connected", False):
+            return True
+
+        await self.close()
+        self._models = {}
+        return await self.connect()
 
     async def discover_models(self) -> dict[int, int]:
         """Discover available SunSpec models.
@@ -123,7 +135,9 @@ class SunSpecClient:
                 break
 
             if length == 0 or length > 1000:
-                _LOGGER.warning(f"Invalid model length {length} at {address}, stopping discovery")
+                _LOGGER.warning(
+                    f"Invalid model length {length} at {address}, stopping discovery"
+                )
                 break
 
             # Store base address (where model data starts, after ID and length)
@@ -138,7 +152,9 @@ class SunSpecClient:
             address = data_address + length
 
         if consecutive_errors >= max_errors:
-            _LOGGER.warning(f"Stopped model discovery after {max_errors} consecutive errors")
+            _LOGGER.warning(
+                f"Stopped model discovery after {max_errors} consecutive errors"
+            )
 
         return models
 
@@ -222,10 +238,16 @@ class SunSpecClient:
         dcw_sf = i16(MODEL_103_OFFSETS["DCW_SF"])
         tmp_sf = i16(MODEL_103_OFFSETS["Tmp_SF"])
 
-        # Get operating state
+        # Get operating state and event flags
         state_code = u16(MODEL_103_OFFSETS["St"])
         state = INVERTER_STATES.get(state_code, f"Unknown ({state_code})")
         vendor_state = u16(MODEL_103_OFFSETS["StVnd"])
+        evt1 = u32(MODEL_103_OFFSETS["Evt1"])
+        evt2 = u32(MODEL_103_OFFSETS["Evt2"])
+        evt_vnd1 = u32(MODEL_103_OFFSETS["EvtVnd1"])
+        evt_vnd2 = u32(MODEL_103_OFFSETS["EvtVnd2"])
+        evt_vnd3 = u32(MODEL_103_OFFSETS["EvtVnd3"])
+        evt_vnd4 = u32(MODEL_103_OFFSETS["EvtVnd4"])
 
         return {
             # AC measurements
@@ -252,6 +274,12 @@ class SunSpecClient:
             "status": state,
             "status_code": state_code,
             "vendor_status": vendor_state,
+            "evt1": evt1,
+            "evt2": evt2,
+            "evt_vnd1": evt_vnd1,
+            "evt_vnd2": evt_vnd2,
+            "evt_vnd3": evt_vnd3,
+            "evt_vnd4": evt_vnd4,
         }
 
     async def read_mppt(self) -> list[dict]:
@@ -279,7 +307,9 @@ class SunSpecClient:
         dcw_sf = i16(header[MODEL_160_OFFSETS["DCW_SF"]])
         num_modules = header[MODEL_160_OFFSETS["N"]]
 
-        _LOGGER.debug(f"MPPT: {num_modules} modules, SF: dca={dca_sf}, dcv={dcv_sf}, dcw={dcw_sf}")
+        _LOGGER.debug(
+            f"MPPT: {num_modules} modules, SF: dca={dca_sf}, dcv={dcv_sf}, dcw={dcw_sf}"
+        )
 
         modules = []
         module_base = base + 8  # Module data starts after header
